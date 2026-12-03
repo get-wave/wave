@@ -205,6 +205,7 @@ final class AppState {
     let microphoneManager = MicrophoneManager()
     let transformManager = TransformManager()
     let appProfileManager = AppProfileManager()
+    let vocabularyManager = VocabularyManager()
     private var dictationTargetBundleID: String?
     let parakeetService = ParakeetService()
     var isModelLoaded = false   // tracked by @Observable — TranscriptionService is not
@@ -637,6 +638,8 @@ final class AppState {
             return
         }
 
+        vocabularyManager.checkPendingEdit()
+
         // Dismiss any visible answer card before starting a new session
         overlayPanel?.hideAnswer()
 
@@ -781,17 +784,18 @@ final class AppState {
         status = .transcribing
         updateOverlay()
 
-        let prompt = customVocabulary.isEmpty ? nil : customVocabulary.joined(separator: " ")
+        let terms = customVocabulary + vocabularyManager.learnedTerms.filter { !customVocabulary.contains($0) }
+        let prompt = terms.isEmpty ? nil : terms.joined(separator: " ")
         let lang = transcriptionLanguage == "auto" ? nil : transcriptionLanguage
-        let transcribed: String?
+        let rawTranscript: String?
         switch transcriptionProvider {
         case .local:
-            transcribed = await transcriptionService.stopRecordingAndTranscribe(includePunctuation: includePunctuation, language: lang, initialPrompt: prompt)
+            rawTranscript = await transcriptionService.stopRecordingAndTranscribe(includePunctuation: includePunctuation, language: lang, initialPrompt: prompt)
         case .parakeet:
-            transcribed = await transcriptionService.stopRecordingAndTranscribe(with: parakeetService, includePunctuation: includePunctuation)
+            rawTranscript = await transcriptionService.stopRecordingAndTranscribe(with: parakeetService, includePunctuation: includePunctuation)
         case .groq, .openai, .custom:
             let cloud = transcriptionProvider.cloudProvider ?? .groq
-            transcribed = await transcriptionService.stopRecordingAndTranscribeRemotely(
+            rawTranscript = await transcriptionService.stopRecordingAndTranscribeRemotely(
                 baseURL: baseURL(for: cloud),
                 apiKey: apiKey(for: cloud),
                 model: cloudTranscriptionModel,
@@ -802,6 +806,7 @@ final class AppState {
         }
         if muteSystemAudio { SystemAudioDucker.restore() }
         let transcribedAt = clock.now
+        let transcribed = rawTranscript.map { vocabularyManager.apply(to: $0) }
 
         var text: String?
         if isAIMode, let query = transcribed, !query.isEmpty, isLLMReady {
@@ -860,7 +865,12 @@ final class AppState {
                 )
             } else {
                 await PasteService.waitForModifierKeysReleased()
+                let field = PasteService.focusedTextElement()
+                let fieldBefore = field.flatMap(PasteService.textValue)
                 PasteService.paste(text: text)
+                if let field, let fieldBefore {
+                    vocabularyManager.watch(element: field, before: fieldBefore, pasted: text)
+                }
             }
         } else {
             print("[wave] nothing to paste")
