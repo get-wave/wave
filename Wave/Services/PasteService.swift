@@ -126,6 +126,27 @@ struct PasteService {
         AXUIElementSetAttributeValue(element, "AXManualAccessibility" as CFString, kCFBooleanTrue)
     }
 
+    /// The focused text field, unless it's a password field.
+    static func focusedTextElement() -> AXUIElement? {
+        let systemWide = AXUIElementCreateSystemWide()
+        var focused: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(systemWide, kAXFocusedUIElementAttribute as CFString, &focused) == .success,
+              let focused else { return nil }
+        let element = focused as! AXUIElement
+        var subrole: CFTypeRef?
+        AXUIElementCopyAttributeValue(element, kAXSubroleAttribute as CFString, &subrole)
+        guard (subrole as? String) != kAXSecureTextFieldSubrole else { return nil }
+        return element
+    }
+
+    /// The field's full text, when the app exposes it (many browsers and Electron apps don't).
+    static func textValue(of element: AXUIElement) -> String? {
+        var value: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(element, kAXValueAttribute as CFString, &value) == .success,
+              let text = value as? String, text.count <= 200_000 else { return nil }
+        return text
+    }
+
     /// Returns true if the focused UI element accepts text input
     /// (e.g. user has cursor in a text field, text area, search bar).
     static func hasEditableFocus() -> Bool {
