@@ -60,6 +60,7 @@ install-local:
 		-derivedDataPath "$(DERIVED_DATA)" \
 		CODE_SIGN_IDENTITY="-" CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM="" PROVISIONING_PROFILE_SPECIFIER="" \
 		build
+	-osascript -e 'tell application id "io.github.get-wave.wave" to quit'
 	-osascript -e 'tell application id "io.monawwar.wave" to quit'
 	@sleep 1
 	rm -rf "/Applications/$(APP_NAME).app"

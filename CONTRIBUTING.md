@@ -8,7 +8,7 @@ This project is maintained as a personal-use native macOS app. Contributions sho
 
 1. Open `Wave.xcodeproj` in Xcode
 2. Select scheme `Wave`
-3. Press **Run** — this builds the Debug configuration, which installs as **Wave (Debug)** and uses bundle ID `io.monawwar.wave.debug`
+3. Press **Run** — this builds the Debug configuration, which installs as **Wave (Debug)** and uses bundle ID `io.github.get-wave.wave.debug`
 
 > If you have the production Wave app installed, quit it first to avoid hotkey and audio tap conflicts.
 
