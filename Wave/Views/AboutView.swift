@@ -32,7 +32,7 @@ struct AboutView: View {
                         Text("Feedback")
                             .font(WaveFont.detail)
                         Spacer()
-                        Link("@monawwarx", destination: URL(string: "https://x.com/monawwarx")!)
+                        Link("GitHub Issues", destination: URL(string: "https://github.com/get-wave/wave/issues")!)
                             .font(WaveFont.detail)
                     }
                 }
