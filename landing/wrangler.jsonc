@@ -9,8 +9,18 @@
 		"directory": "./dist"
 	},
 	"observability": {
-		"enabled": true
+		"enabled": true,
+		"logs": {
+			// Invocation logs would keep request details for /api/ping, which promises to store none.
+			"invocation_logs": false
+		}
 	},
+	"analytics_engine_datasets": [
+		{
+			"binding": "USAGE",
+			"dataset": "wave_usage"
+		}
+	],
 	"kv_namespaces": [
 		{
 			"binding": "SESSION",

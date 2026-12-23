@@ -120,7 +120,9 @@ struct OnboardingView: View {
     }
 
     private var modelStep: some View {
-        VStack(spacing: 16) {
+        @Bindable var state = appState
+
+        return VStack(spacing: 16) {
             Image(systemName: "brain")
                 .font(WaveFont.heroIcon)
                 .foregroundStyle(.tint)
@@ -135,6 +137,10 @@ struct OnboardingView: View {
             }
             .buttonStyle(.borderedProminent)
             .controlSize(.large)
+            Toggle("Share anonymous daily usage: words and features, never your text", isOn: $state.shareUsage)
+                .toggleStyle(.checkbox)
+                .font(WaveFont.caption)
+                .foregroundStyle(.secondary)
         }
     }
 }

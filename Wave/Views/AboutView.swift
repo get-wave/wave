@@ -1,7 +1,11 @@
 import SwiftUI
 
 struct AboutView: View {
+    @Environment(AppState.self) private var appState
+
     var body: some View {
+        @Bindable var state = appState
+
         ScrollView {
             VStack(alignment: .leading, spacing: WaveSpacing.section) {
                 WaveSection("Wave") {
@@ -35,6 +39,15 @@ struct AboutView: View {
                         Link("GitHub Issues", destination: URL(string: "https://github.com/get-wave/wave/issues")!)
                             .font(WaveFont.detail)
                     }
+                }
+
+                WaveSection("Help improve Wave") {
+                    Toggle("Share anonymous usage", isOn: $state.shareUsage)
+                        .font(WaveFont.body)
+                    Text("Sent once for each day you use Wave: its version, words spoken, features used, weeks since you started, and whether it's your first report that week. Never your text, your apps or an ID. Paused in offline mode.")
+                        .font(WaveFont.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
             .padding(WaveSpacing.page)
