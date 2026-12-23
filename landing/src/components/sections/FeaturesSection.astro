@@ -1,5 +1,5 @@
 ---
-import { Clock3, FileText, Lock, Mic, SendHorizontal, WandSparkles, WifiOff, Zap } from "@lucide/astro";
+import { AppWindow, BookOpenCheck, Eraser, Lock, Mic, Plug, SendHorizontal, WandSparkles, WifiOff } from "@lucide/astro";
 import SectionHeading from "../SectionHeading.astro";
 
 const features = [
@@ -15,7 +15,7 @@ const features = [
   {
     title: "Completely private",
     description:
-      "Whisper runs on-device, so your voice stays local with no cloud processing.",
+      "Parakeet and Whisper run on your Mac, so your voice never has to leave it.",
     color: "bg-[color:rgba(52,211,153,0.15)]",
     iconColor: "#34D399",
     delay: "delay-1",
@@ -31,21 +31,21 @@ const features = [
     icon: "wand",
   },
   {
-    title: "Groq for speed",
+    title: "Any AI provider",
     description:
-      "Switch to Groq for faster transcription when you want minimal latency.",
+      "Use your own key for Groq, OpenAI or OpenRouter, or run models locally with Ollama or LM Studio.",
     color: "bg-[color:rgba(251,146,60,0.15)]",
     iconColor: "#FB923C",
-    delay: "delay-1",
-    icon: "bolt",
+    delay: "",
+    icon: "plug",
   },
   {
-    title: "Works offline",
+    title: "Offline mode",
     description:
-      "No Wi-Fi needed. Whisper runs locally, so dictation still works offline.",
+      "One switch blocks every cloud provider. Dictation keeps working with no Wi-Fi at all.",
     color: "bg-[color:rgba(45,212,191,0.15)]",
     iconColor: "#2DD4BF",
-    delay: "delay-2",
+    delay: "delay-1",
     icon: "wifi",
   },
   {
@@ -54,8 +54,35 @@ const features = [
       "The moment you let go, your words land where your cursor is, in any app.",
     color: "bg-[color:rgba(236,72,153,0.15)]",
     iconColor: "#EC4899",
-    delay: "delay-3",
+    delay: "delay-2",
     icon: "send",
+  },
+  {
+    title: "Cleans up as you speak",
+    description:
+      "Drops the ums and keeps only what you meant. Say \u201cThursday, no wait, Friday\u201d and get Friday.",
+    color: "bg-[color:rgba(250,204,21,0.15)]",
+    iconColor: "#FACC15",
+    delay: "",
+    icon: "eraser",
+  },
+  {
+    title: "Tuned for each app",
+    description:
+      "Short and tidy in Slack, exact as spoken in your notes, and clean prompts in Cursor or the terminal.",
+    color: "bg-[color:rgba(168,85,247,0.15)]",
+    iconColor: "#A855F7",
+    delay: "delay-1",
+    icon: "apps",
+  },
+  {
+    title: "Learns your words",
+    description:
+      "Fix a misheard name once and Wave spells it right from then on.",
+    color: "bg-[color:rgba(56,189,248,0.15)]",
+    iconColor: "#38BDF8",
+    delay: "delay-2",
+    icon: "learn",
   },
 ] as const;
 ---
@@ -80,9 +107,12 @@ const features = [
             {feature.icon === "mic" && <Mic size={20} color={feature.iconColor} aria-hidden="true" />}
             {feature.icon === "lock" && <Lock size={20} color={feature.iconColor} aria-hidden="true" />}
             {feature.icon === "wand" && <WandSparkles size={20} color={feature.iconColor} aria-hidden="true" />}
-            {feature.icon === "bolt" && <Zap size={20} color={feature.iconColor} aria-hidden="true" />}
+            {feature.icon === "plug" && <Plug size={20} color={feature.iconColor} aria-hidden="true" />}
             {feature.icon === "wifi" && <WifiOff size={20} color={feature.iconColor} aria-hidden="true" />}
             {feature.icon === "send" && <SendHorizontal size={20} color={feature.iconColor} aria-hidden="true" />}
+            {feature.icon === "eraser" && <Eraser size={20} color={feature.iconColor} aria-hidden="true" />}
+            {feature.icon === "apps" && <AppWindow size={20} color={feature.iconColor} aria-hidden="true" />}
+            {feature.icon === "learn" && <BookOpenCheck size={20} color={feature.iconColor} aria-hidden="true" />}
           </div>
           <h3 class="mb-2 text-[15px] font-semibold">{feature.title}</h3>
           <p class="text-[14px] leading-relaxed text-slate-400">{feature.description}</p>

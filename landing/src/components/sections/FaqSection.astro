@@ -6,22 +6,27 @@ const faqs = [
   {
     question: "Is Wave itself paid?",
     answer:
-      "No. Wave is 100% free and open source. You can run it locally on your Mac without paying for the app.",
+      "No. Wave is free and open source under the MIT licence. Running it on-device costs nothing.",
   },
   {
-    question: "When do I pay for Groq?",
+    question: "When do I pay for an AI provider?",
     answer:
-      "Only when you choose Groq for hosted transcription or AI rewrite features. Local Whisper usage stays free on your machine.",
+      "Only if you choose a cloud provider such as Groq, OpenAI or OpenRouter, which bill you directly for what you use. On-device speech and local models through Ollama or LM Studio are free.",
   },
   {
     question: "Can I use Wave fully offline?",
     answer:
-      "Yes for local dictation with Whisper. Internet is only needed if you switch to Groq-hosted speech or LLM features.",
+      "Yes. Pick Parakeet or Whisper for speech, and optionally Ollama or LM Studio for AI. Turn on Offline mode and Wave won't contact any cloud provider.",
   },
   {
     question: "Do I need an account to use Wave?",
     answer:
-      "No account is required for the app itself. If you want Groq-hosted features, you use your own Groq API key.",
+      "No. If you use a cloud provider, you paste in your own API key, which stays in your Mac's Keychain.",
+  },
+  {
+    question: "Does it work with Cursor, Claude Code or the terminal?",
+    answer:
+      "Yes. Wave's Coding Agent mode turns a spoken request into a clear prompt, with file and function names written as code. One click sets it up for Cursor, iTerm2 and Terminal.",
   },
 ] as const;
 ---
@@ -31,7 +36,7 @@ const faqs = [
     <SectionHeading
       eyebrow="FAQ"
       title="Common questions, answered"
-      description="The basics on pricing, privacy, and how local versus hosted usage works."
+      description="The basics on pricing, privacy, and how on-device and cloud providers work."
     />
 
     <div class="mt-12 grid gap-4">
