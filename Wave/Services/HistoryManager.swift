@@ -46,6 +46,8 @@ final class HistoryManager {
 
     var totalWords: Int { usageStats.totalWords }
 
+    var firstUse: Date { usageStats.dailyWords.keys.min().flatMap(Self.date(fromDayKey:)) ?? Date() }
+
     var estimatedTimeSavedSeconds: Int { usageStats.estimatedTimeSavedSeconds }
 
     var activityHeatmap: [[Int]] {

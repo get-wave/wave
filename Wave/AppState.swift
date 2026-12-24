@@ -152,6 +152,13 @@ final class AppState {
     var offlineMode: Bool {
         didSet { UserDefaults.standard.set(offlineMode, forKey: "offlineMode") }
     }
+    /// Opt-in. Sends one anonymous `UsageReport` per day of use.
+    var shareUsage: Bool {
+        didSet {
+            UserDefaults.standard.set(shareUsage, forKey: "shareUsage")
+            if !shareUsage { usageReporter.clear() }
+        }
+    }
 
     // MARK: - Providers
     var providerStatus: [AIProvider: ProviderStatus] = [:]
@@ -205,6 +212,7 @@ final class AppState {
     let cancelHotkeyService = HotkeyService()
     let pasteLastHotkeyService = HotkeyService()
     let historyManager = HistoryManager()
+    private let usageReporter = UsageReporter()
     let snippetManager = SnippetManager()
     let microphoneManager = MicrophoneManager()
     let transformManager = TransformManager()
@@ -345,6 +353,7 @@ final class AppState {
         llmSystemPrompt = UserDefaults.standard.string(forKey: "llmSystemPrompt") ?? "You are a concise assistant inside a macOS voice dictation app. The user spoke their request and it was transcribed. Answer directly — no preamble, no filler, no sign-off. If the answer is a single word or number, just say it. Match the brevity of the question."
         autoPolishDictations = UserDefaults.standard.bool(forKey: "autoPolishDictations")
         offlineMode = UserDefaults.standard.bool(forKey: "offlineMode")
+        shareUsage = UserDefaults.standard.bool(forKey: "shareUsage")
         lightCleanup = UserDefaults.standard.object(forKey: "lightCleanup") as? Bool ?? true
         usagePromptTokens = UserDefaults.standard.integer(forKey: "usagePromptTokens")
         usageCompletionTokens = UserDefaults.standard.integer(forKey: "usageCompletionTokens")
@@ -407,6 +416,21 @@ final class AppState {
         }
 
         startAccessibilityMonitor()
+        startUsageReporting()
+    }
+
+    private func startUsageReporting() {
+        Task { [weak self] in
+            while let self {
+                if shareUsage, !offlineMode { await usageReporter.sendFinishedDays() }
+                try? await Task.sleep(for: .seconds(3600))
+            }
+        }
+    }
+
+    private func recordUsage(words: Int, features: Set<UsageFeature>) {
+        guard shareUsage, !offlineMode else { return }
+        usageReporter.record(words: words, features: features, firstUse: historyManager.firstUse)
     }
 
     private func startAccessibilityMonitor() {
@@ -835,6 +859,7 @@ final class AppState {
             text = transcribed
         }
 
+        var usedFeatures: Set<UsageFeature> = [isAIMode ? .aiMode : .dictation]
         if !isAIMode, let originalText = text, !originalText.isEmpty {
             var polished: String?
             if let prompt = dictationTransformPrompt(for: dictationTargetBundleID), isLLMReady {
@@ -842,7 +867,13 @@ final class AppState {
                 updateOverlay()
                 polished = await runTransform(text: originalText, prompt: prompt)
             }
-            let pasteAsSpoken = appProfileManager.profile(for: dictationTargetBundleID).map { $0.transformID == nil } ?? false
+            let profile = appProfileManager.profile(for: dictationTargetBundleID)
+            let pasteAsSpoken = profile.map { $0.transformID == nil } ?? false
+            if profile != nil {
+                usedFeatures.insert(.appProfile)
+            } else if polished != nil {
+                usedFeatures.insert(.autoPolish)
+            }
             text = polished ?? (lightCleanup && !pasteAsSpoken ? TextCleanup.clean(originalText) : originalText)
         }
 
@@ -855,6 +886,7 @@ final class AppState {
 
         if let text = text, !text.isEmpty {
             historyManager.add(text)
+            recordUsage(words: transcribed?.split(whereSeparator: \.isWhitespace).count ?? 0, features: usedFeatures)
 
             // Route:
             // - Regular dictation → always paste
@@ -953,6 +985,7 @@ final class AppState {
         }
 
         PasteService.paste(text: transformedText)
+        recordUsage(words: 0, features: [.transform])
         status = .idle
         hideOverlayIfIdle()
     }
