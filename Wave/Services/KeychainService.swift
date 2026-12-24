@@ -2,9 +2,9 @@ import Foundation
 import Security
 
 enum KeychainService {
-    private static let service = Bundle.main.bundleIdentifier ?? "io.monawwar.wave"
+    static let service = Bundle.main.bundleIdentifier ?? "io.github.get-wave.wave"
 
-    static func string(for account: String) -> String? {
+    static func string(for account: String, service: String = KeychainService.service) -> String? {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,

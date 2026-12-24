@@ -48,7 +48,7 @@ final class ModelManager {
 
     static let modelsDirectory: URL = {
         let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
-        let dir = appSupport.appendingPathComponent("io.monawwar.wave/models")
+        let dir = appSupport.appendingPathComponent("io.github.get-wave.wave/models")
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         return dir
     }()

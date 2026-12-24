@@ -31,8 +31,8 @@ enum ProviderStatus: Equatable {
     case error(String)
 }
 
-/// Timings only, never transcript text. View with: log stream --predicate 'subsystem == "io.monawwar.wave"'
-private let latencyLog = Logger(subsystem: "io.monawwar.wave", category: "latency")
+/// Timings only, never transcript text. View with: log stream --predicate 'subsystem == "io.github.get-wave.wave"'
+private let latencyLog = Logger(subsystem: "io.github.get-wave.wave", category: "latency")
 
 @Observable
 @MainActor

@@ -3,8 +3,13 @@ import SwiftUI
 @main
 struct WaveApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
-    @State private var appState = AppState()
+    @State private var appState: AppState
     @Environment(\.openWindow) private var openWindow
+
+    init() {
+        LegacyBundleMigration.run()
+        _appState = State(initialValue: AppState())
+    }
 
     var body: some Scene {
         Window("Wave", id: "main") {
@@ -118,6 +123,34 @@ struct WaveApp: App {
         }
 
         NSApp.activate(ignoringOtherApps: true)
+    }
+}
+
+/// Wave's bundle ID was io.monawwar.wave until 0.6.0. On first launch under the new ID, copy over
+/// settings, API keys and downloaded models, which macOS files under the bundle ID.
+enum LegacyBundleMigration {
+    private static let doneKey = "migratedFromLegacyBundleID"
+
+    static func run() {
+        let defaults = UserDefaults.standard
+        guard let newID = Bundle.main.bundleIdentifier, !defaults.bool(forKey: doneKey) else { return }
+        defer { defaults.set(true, forKey: doneKey) }
+        let oldID = newID.replacingOccurrences(of: "io.github.get-wave.wave", with: "io.monawwar.wave")
+        guard oldID != newID, let oldSettings = defaults.persistentDomain(forName: oldID) else { return }
+
+        for (key, value) in oldSettings where defaults.object(forKey: key) == nil {
+            defaults.set(value, forKey: key)
+        }
+        for provider in AIProvider.allCases where KeychainService.string(for: provider.keychainAccount) == nil {
+            if let key = KeychainService.string(for: provider.keychainAccount, service: oldID) {
+                KeychainService.set(key, for: provider.keychainAccount)
+            }
+        }
+        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        let newFolder = support.appendingPathComponent("io.github.get-wave.wave")
+        if !FileManager.default.fileExists(atPath: newFolder.path) {
+            try? FileManager.default.moveItem(at: support.appendingPathComponent("io.monawwar.wave"), to: newFolder)
+        }
     }
 }
 
