@@ -1,5 +1,43 @@
 # Changelog
 
+## [0.6.0](https://github.com/get-wave/wave/compare/v0.5.0...v0.6.0) (unreleased)
+
+**Updating from 0.5.0 or older? Download this version by hand.** Those versions look for updates at an address that no longer exists. Drag the new Wave over the old one in Applications. Later updates will arrive on their own.
+
+After you open it:
+
+* macOS asks for Microphone and Accessibility again, because Wave has a new app ID.
+* If you saved an API key, macOS asks once whether Wave can read it. Choose **Always Allow**.
+* Your settings, history, snippets and downloaded models are carried over.
+
+### New
+
+* **Parakeet speech:** fast speech recognition that runs entirely on your Mac, in 25 European languages. Whisper is still there for 99 languages.
+* **Any AI provider:** use Groq, OpenAI, OpenRouter or any OpenAI-compatible service with your own key, or run models on your Mac with Ollama or LM Studio.
+* **Transforms:** select text in any app and press ⌥1 to polish it or ⌥2 to turn it into a prompt. You can add your own.
+* **Automatic cleanup:** Wave removes "um" and "uh" and keeps the correction when you say "Thursday, no wait, Friday". It's on by default and works without AI. To turn it off, go to Transforms → Automatic Polish.
+* **Per-app profiles:** choose how dictation is cleaned up in each app, or paste it exactly as spoken.
+* **Coding Agent:** turns speech into clear prompts, with file and function names written as code. One click sets it up for Cursor, iTerm2 and Terminal.
+* **Learned corrections:** fix a word Wave got wrong and it gets it right next time. Corrections stay on your Mac.
+* **Offline mode:** one switch blocks every cloud provider. Only update checks still go out.
+* **Homebrew:** `brew install get-wave/tap/wave-dictation`
+
+### Improved
+
+* Text is pasted sooner after you let go of the shortcut.
+* API keys are stored in the macOS Keychain.
+* Recordings are deleted as soon as they're transcribed.
+* A refreshed look, and setup now includes a speech model choice and a place to try dictation.
+
+### Fixed
+
+* AI Mode answers now paste into Google Docs and Electron apps such as Slack ([#14](https://github.com/get-wave/wave/issues/14)).
+
+### Privacy and licence
+
+* You can choose to share anonymous daily usage: words and features, never your text. It's off unless you turn it on.
+* Wave is now open source under the MIT licence.
+
 ## [0.5.0](https://github.com/mxvsh/wave/compare/v0.4.2...v0.5.0) (2026-06-15)
 
 ### Features

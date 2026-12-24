@@ -79,7 +79,7 @@ Required repository secrets:
 - [x] Dictation history with copy
 - [x] Snippets with AI awareness
 - [x] Microphone selection
-- [ ] App-specific behavior profiles
+- [x] App-specific behavior profiles
 - [ ] Quality presets for speed vs accuracy
 
 ## Support

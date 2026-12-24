@@ -78,6 +78,7 @@ Use `.monospacedDigit()` on a token for numbers that change in place (percentage
 | `.buttonStyle(.waveIconDestructive)` | Trash icons | Red plain buttons |
 | `.waveCard()` | A list row or settings row | Padding plus `.quaternary.opacity(0.5)` by hand |
 | `.waveCard(tint: .brand)` | A selected row | Custom fill and stroke |
+| `PermissionRows` | Missing Microphone or Accessibility access | A warning card per screen |
 | `.waveCard(tint: .waveWarning)` | A row that needs attention (permissions) | Orange fill and stroke |
 | `.waveSurface()` | Tiles and charts that set their own padding | A background by hand |
 | `.waveField()` | Background of a `TextEditor` | A background by hand |
