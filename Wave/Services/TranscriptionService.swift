@@ -69,16 +69,16 @@ final class TranscriptionService: NSObject, AVAudioRecorderDelegate {
         }
     }
 
-    func stopRecordingAndTranscribe(with parakeet: ParakeetService, includePunctuation: Bool) async -> String? {
+    func stopRecordingAndTranscribe(with fluidAudio: FluidAudioService, includePunctuation: Bool, terms: [String], language: String?) async -> String? {
         await recorder.stopRecording()
         defer { deleteRecording() }
         guard let recordedFile else { return nil }
         do {
             let samples = try decodeWaveFile(recordedFile)
-            guard let text = try await parakeet.transcribe(samples) else { return nil }
+            guard let text = try await fluidAudio.transcribe(samples, terms: terms, language: language) else { return nil }
             return Self.clean(text, includePunctuation: includePunctuation)
         } catch {
-            print("[wave] parakeet transcription error: \(error)")
+            print("[wave] fluidaudio transcription error: \(error)")
             return nil
         }
     }

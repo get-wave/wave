@@ -4,13 +4,13 @@
 
 ## Description
 
-Wave is a lightweight, native macOS dictation app focused on fast voice-to-text workflows with minimal UI overhead. Press a shortcut, speak, and your words are instantly pasted at the cursor. Supports on-device transcription via Whisper and cloud transcription via Groq, plus an AI Mode that sends your voice to an LLM and pastes the response directly.
+Wave is a lightweight, native macOS dictation app focused on fast voice-to-text workflows with minimal UI overhead. Press a shortcut, speak, and your words are instantly pasted at the cursor. Supports on-device transcription via Parakeet, Cohere and Whisper, and cloud transcription via Groq, plus an AI Mode that sends your voice to an LLM and pastes the response directly.
 
 ## Features
 
 - **Dictation** — global shortcut triggers recording; transcription is pasted at the active cursor
 - **Push to Talk or Toggle** — hold to record and release, or press once to start and again to stop
-- **Local transcription** — on-device Whisper inference, no internet required
+- **Local transcription** — on-device Parakeet, Cohere or Whisper, no internet required
 - **Groq cloud transcription** — faster cloud-based transcription via the Groq API
 - **AI Mode** — separate shortcut sends your voice to an LLM and pastes a direct answer
 - **Snippets** — save reusable text snippets; AI Mode is aware of them
@@ -90,6 +90,7 @@ For bug reports and feature requests, open a GitHub issue.
 ## Credits
 
 - [whisper.cpp](https://github.com/ggml-org/whisper.cpp) — local speech-to-text inference
+- [FluidAudio](https://github.com/FluidInference/FluidAudio) — Parakeet and Cohere speech on the Neural Engine
 - [Sparkle](https://sparkle-project.org/) — macOS auto-update framework
 - [PhosphorSwift](https://github.com/phosphor-icons/swift) — icon library
 

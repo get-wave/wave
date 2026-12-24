@@ -16,7 +16,7 @@ struct DictionaryEditorView: View {
                     .foregroundStyle(.secondary)
 
                 WaveSection("Terms") {
-                    Text("Hints for Whisper and cloud speech.")
+                    Text("Used by Parakeet Ultra, Whisper and cloud speech. Parakeet v2 and Cohere ignore them.")
                         .font(WaveFont.caption)
                         .foregroundStyle(.secondary)
 

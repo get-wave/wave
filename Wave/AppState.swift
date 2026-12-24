@@ -10,7 +10,7 @@ enum DictationMode: String, CaseIterable {
 }
 
 enum TranscriptionProvider: String {
-    case local, parakeet, groq, openai, custom
+    case local, fluidAudio = "parakeet", groq, openai, custom
 
     var cloudProvider: AIProvider? { AIProvider(rawValue: rawValue) }
     var isOnDevice: Bool { cloudProvider == nil }
@@ -86,23 +86,27 @@ final class AppState {
                 transcriptionService.unloadModel()
                 isModelLoaded = false
             }
-            if transcriptionProvider != .parakeet {
-                parakeetService.unload()
-                isParakeetLoaded = false
+            if transcriptionProvider != .fluidAudio {
+                fluidAudioService.unload()
+                isFluidAudioLoaded = false
+                isFluidAudioLoading = false
+                fluidAudioDownloadProgress = nil
             }
             switch transcriptionProvider {
             case .local: Task { await loadSelectedModel() }
-            case .parakeet: Task { await loadParakeet() }
+            case .fluidAudio: Task { await loadFluidAudio() }
             case .groq, .openai, .custom:
                 cloudTranscriptionModel = transcriptionProvider.cloudProvider?.transcriptionModels.first ?? ""
             }
         }
     }
-    var parakeetModel: ParakeetModel {
-        didSet { UserDefaults.standard.set(parakeetModel.rawValue, forKey: "parakeetModel") }
+    var fluidAudioModel: FluidAudioModel {
+        didSet { UserDefaults.standard.set(fluidAudioModel.rawValue, forKey: "parakeetModel") }
     }
-    var parakeetDownloadProgress: Double?
-    var isParakeetLoaded = false
+    var fluidAudioDownloadProgress: Double?
+    var isFluidAudioLoaded = false
+    /// True from the start of a download until the model is ready. macOS can take a minute or two to prepare a new model.
+    var isFluidAudioLoading = false
     /// Speech-to-text model for the cloud transcription provider (persisted under its original Groq key).
     var cloudTranscriptionModel: String {
         didSet { UserDefaults.standard.set(cloudTranscriptionModel, forKey: "groqModel") }
@@ -231,7 +235,7 @@ final class AppState {
     let appProfileManager = AppProfileManager()
     let vocabularyManager = VocabularyManager()
     private var dictationTargetBundleID: String?
-    let parakeetService = ParakeetService()
+    let fluidAudioService = FluidAudioService()
     var isModelLoaded = false   // tracked by @Observable — TranscriptionService is not
     var isAIMode = false
     var selectedContext: String? = nil
@@ -239,7 +243,7 @@ final class AppState {
     var isReady: Bool {
         switch transcriptionProvider {
         case .local: return isModelLoaded
-        case .parakeet: return isParakeetLoaded
+        case .fluidAudio: return isFluidAudioLoaded
         case .groq, .openai, .custom: return transcriptionProvider.cloudProvider.map { isConnected($0) && !isBlockedOffline($0) } ?? false
         }
     }
@@ -351,7 +355,7 @@ final class AppState {
             KeychainService.string(for: provider.keychainAccount).map { (provider, $0) }
         })
         cloudTranscriptionModel = UserDefaults.standard.string(forKey: "groqModel") ?? "whisper-large-v3-turbo"
-        parakeetModel = ParakeetModel(rawValue: UserDefaults.standard.string(forKey: "parakeetModel") ?? "") ?? .ultra
+        fluidAudioModel = FluidAudioModel(rawValue: UserDefaults.standard.string(forKey: "parakeetModel") ?? "") ?? .ultra
         let savedLLMProvider = AIProvider(rawValue: UserDefaults.standard.string(forKey: "llmProvider") ?? "") ?? .groq
         llmProvider = savedLLMProvider
         customBaseURL = UserDefaults.standard.string(forKey: "customBaseURL") ?? ""
@@ -432,7 +436,7 @@ final class AppState {
         accessibilityWasGranted = PermissionService.isAccessibilityGranted()
 
         Task {
-            if transcriptionProvider == .parakeet { await loadParakeet() } else { await loadSelectedModel() }
+            if transcriptionProvider == .fluidAudio { await loadFluidAudio() } else { await loadSelectedModel() }
             for provider in providersInUse where isConnected(provider) {
                 await verifyProvider(provider)
             }
@@ -696,7 +700,7 @@ final class AppState {
     func startDictation() async {
         guard isReady else {
             status = .error(transcriptionProvider.cloudProvider.map { isBlockedOffline($0) ? "Offline mode: choose on-device speech" : "\($0.displayName) isn't set up" }
-                ?? (parakeetDownloadProgress != nil ? "Parakeet is still downloading" : "No model loaded"))
+                ?? (fluidAudioDownloadProgress != nil ? "\(fluidAudioModel.name) is still downloading" : isFluidAudioLoading ? "\(fluidAudioModel.name) is getting ready" : "No model loaded"))
             try? await Task.sleep(for: .seconds(2))
             status = .idle
             return
@@ -855,8 +859,8 @@ final class AppState {
         switch transcriptionProvider {
         case .local:
             rawTranscript = await transcriptionService.stopRecordingAndTranscribe(includePunctuation: includePunctuation, language: lang, initialPrompt: prompt)
-        case .parakeet:
-            rawTranscript = await transcriptionService.stopRecordingAndTranscribe(with: parakeetService, includePunctuation: includePunctuation)
+        case .fluidAudio:
+            rawTranscript = await transcriptionService.stopRecordingAndTranscribe(with: fluidAudioService, includePunctuation: includePunctuation, terms: terms, language: lang)
         case .groq, .openai, .custom:
             let cloud = transcriptionProvider.cloudProvider ?? .groq
             rawTranscript = await transcriptionService.stopRecordingAndTranscribeRemotely(
@@ -1205,43 +1209,48 @@ final class AppState {
         modelManager.download(model)
     }
 
-    func selectParakeet(_ model: ParakeetModel) {
-        parakeetModel = model
-        if transcriptionProvider == .parakeet {
-            Task { await loadParakeet() }
+    func selectFluidAudio(_ model: FluidAudioModel) {
+        fluidAudioModel = model
+        if transcriptionProvider == .fluidAudio {
+            Task { await loadFluidAudio() }
         } else {
-            transcriptionProvider = .parakeet
+            transcriptionProvider = .fluidAudio
         }
     }
 
-    func deleteParakeet(_ model: ParakeetModel) {
-        parakeetService.delete(model)
-        if model == parakeetModel { isParakeetLoaded = false }
+    func deleteFluidAudio(_ model: FluidAudioModel) {
+        fluidAudioService.delete(model)
+        if model == fluidAudioModel { isFluidAudioLoaded = false }
     }
 
-    func loadParakeet() async {
-        let model = parakeetModel
-        isParakeetLoaded = false
-        guard !offlineMode || parakeetService.isDownloaded(model) else {
-            status = .error("Offline mode: can't download Parakeet")
+    func loadFluidAudio() async {
+        let model = fluidAudioModel
+        isFluidAudioLoaded = false
+        guard !offlineMode || fluidAudioService.isDownloaded(model) else {
+            status = .error("Offline mode: can't download \(model.name)")
             try? await Task.sleep(for: .seconds(2))
             status = .idle
             return
         }
-        if !parakeetService.isDownloaded(model) { parakeetDownloadProgress = 0 }
+        isFluidAudioLoading = true
+        fluidAudioDownloadProgress = fluidAudioService.isDownloaded(model) ? nil : 0
         do {
-            try await parakeetService.load(model) { [weak self] fraction in
-                if self?.parakeetDownloadProgress != nil { self?.parakeetDownloadProgress = fraction }
+            try await fluidAudioService.load(model) { [weak self] fraction in
+                if self?.fluidAudioModel == model, self?.fluidAudioDownloadProgress != nil { self?.fluidAudioDownloadProgress = fraction < 1 ? fraction : nil }
             }
-            guard model == parakeetModel, transcriptionProvider == .parakeet else { return }
-            isParakeetLoaded = true
+            guard model == fluidAudioModel, transcriptionProvider == .fluidAudio else { return }
+            isFluidAudioLoaded = true
+            isFluidAudioLoading = false
+            fluidAudioDownloadProgress = nil
         } catch {
-            print("[wave] parakeet load error: \(error)")
-            status = .error("Couldn't load Parakeet")
+            guard model == fluidAudioModel, transcriptionProvider == .fluidAudio else { return }
+            isFluidAudioLoading = false
+            fluidAudioDownloadProgress = nil
+            print("[wave] fluidaudio load error: \(error)")
+            status = .error("Couldn't load \(model.name)")
             try? await Task.sleep(for: .seconds(2))
             status = .idle
         }
-        parakeetDownloadProgress = nil
     }
 
     func loadSelectedModel() async {
