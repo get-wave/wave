@@ -144,6 +144,10 @@ final class AppState {
     var autoPolishDictations: Bool {
         didSet { UserDefaults.standard.set(autoPolishDictations, forKey: "autoPolishDictations") }
     }
+    /// Rule-based filler and self-correction removal on this Mac, used when no AI polish runs.
+    var lightCleanup: Bool {
+        didSet { UserDefaults.standard.set(lightCleanup, forKey: "lightCleanup") }
+    }
     /// Blocks every request that leaves this Mac, except Sparkle's update check.
     var offlineMode: Bool {
         didSet { UserDefaults.standard.set(offlineMode, forKey: "offlineMode") }
@@ -341,6 +345,7 @@ final class AppState {
         llmSystemPrompt = UserDefaults.standard.string(forKey: "llmSystemPrompt") ?? "You are a concise assistant inside a macOS voice dictation app. The user spoke their request and it was transcribed. Answer directly — no preamble, no filler, no sign-off. If the answer is a single word or number, just say it. Match the brevity of the question."
         autoPolishDictations = UserDefaults.standard.bool(forKey: "autoPolishDictations")
         offlineMode = UserDefaults.standard.bool(forKey: "offlineMode")
+        lightCleanup = UserDefaults.standard.object(forKey: "lightCleanup") as? Bool ?? true
         usagePromptTokens = UserDefaults.standard.integer(forKey: "usagePromptTokens")
         usageCompletionTokens = UserDefaults.standard.integer(forKey: "usageCompletionTokens")
         usageTotalTokens = UserDefaults.standard.integer(forKey: "usageTotalTokens")
@@ -830,10 +835,15 @@ final class AppState {
             text = transcribed
         }
 
-        if let prompt = dictationTransformPrompt(for: dictationTargetBundleID), isLLMReady, !isAIMode, let originalText = text, !originalText.isEmpty {
-            status = .transforming
-            updateOverlay()
-            text = await runTransform(text: originalText, prompt: prompt) ?? originalText
+        if !isAIMode, let originalText = text, !originalText.isEmpty {
+            var polished: String?
+            if let prompt = dictationTransformPrompt(for: dictationTargetBundleID), isLLMReady {
+                status = .transforming
+                updateOverlay()
+                polished = await runTransform(text: originalText, prompt: prompt)
+            }
+            let pasteAsSpoken = appProfileManager.profile(for: dictationTargetBundleID).map { $0.transformID == nil } ?? false
+            text = polished ?? (lightCleanup && !pasteAsSpoken ? TextCleanup.clean(originalText) : originalText)
         }
 
         status = .idle

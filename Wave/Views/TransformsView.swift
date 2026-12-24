@@ -43,6 +43,17 @@ struct TransformsView: View {
                          : "Requires an AI provider, set up in Models. If polishing fails, the original transcription is pasted.")
                         .font(WaveFont.caption)
                         .foregroundStyle(.secondary)
+
+                    Toggle("Remove fillers and self-corrections without AI", isOn: Binding(
+                        get: { appState.lightCleanup },
+                        set: { appState.lightCleanup = $0 }
+                    ))
+                    .font(WaveFont.body)
+
+                    Text("Runs on this Mac whenever Polish doesn't: drops \"um\" and \"uh\", and keeps only the corrected value in \"Thursday, no wait, Friday\". Apps set to Paste as spoken are left untouched.")
+                        .font(WaveFont.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
 
                 WaveSection("Per-App") {
