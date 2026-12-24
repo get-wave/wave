@@ -4,9 +4,12 @@ import UniformTypeIdentifiers
 struct ProviderPickerView: View {
     @Environment(AppState.self) private var appState
     @Environment(\.dismiss) private var dismiss
+    /// What the window shows. Nothing changes until the user presses Use.
+    @State private var browsing: TranscriptionProvider?
+    @State private var customModel = ""
 
     var body: some View {
-        @Bindable var state = appState
+        let shown = browsing ?? (appState.transcriptionProvider.isOnDevice ? .local : appState.transcriptionProvider)
 
         VStack(alignment: .leading, spacing: WaveSpacing.section) {
             HStack {
@@ -20,13 +23,7 @@ struct ProviderPickerView: View {
                 .buttonStyle(.waveIcon)
             }
 
-            Picker("", selection: Binding(
-                get: { appState.transcriptionProvider.isOnDevice ? .local : appState.transcriptionProvider },
-                set: { choice in
-                    guard !(choice == .local && appState.transcriptionProvider.isOnDevice) else { return }
-                    appState.transcriptionProvider = choice
-                }
-            )) {
+            Picker("", selection: Binding(get: { shown }, set: { browsing = $0 })) {
                 Text("On this Mac").tag(TranscriptionProvider.local)
                 Text("Groq").tag(TranscriptionProvider.groq)
                 Text("OpenAI").tag(TranscriptionProvider.openai)
@@ -35,7 +32,7 @@ struct ProviderPickerView: View {
             .pickerStyle(.segmented)
             .labelsHidden()
 
-            if let cloud = appState.transcriptionProvider.cloudProvider {
+            if let cloud = shown.cloudProvider {
                 cloudContent(cloud)
             } else {
                 localContent
@@ -88,30 +85,61 @@ struct ProviderPickerView: View {
 
     @ViewBuilder
     private func cloudContent(_ provider: AIProvider) -> some View {
-        @Bindable var state = appState
-
-        WaveSection("Model") {
-            if provider == .custom {
-                TextField("Model name", text: $state.cloudTranscriptionModel)
-                    .textFieldStyle(.roundedBorder)
-                    .font(WaveFont.mono)
-            } else {
-                Picker("", selection: $state.cloudTranscriptionModel) {
+        if appState.isConnected(provider) {
+            WaveSection("Model") {
+                if provider == .custom {
+                    HStack(spacing: 6) {
+                        TextField("Model name", text: $customModel)
+                            .textFieldStyle(.roundedBorder)
+                            .font(WaveFont.mono)
+                        if isActive(provider, customModel) {
+                            activeLabel
+                        } else {
+                            Button("Use") { appState.useSpeech(provider, model: customModel) }
+                                .buttonStyle(.wave)
+                                .disabled(customModel.isEmpty)
+                        }
+                    }
+                    .onAppear {
+                        customModel = appState.transcriptionProvider == .custom ? appState.cloudTranscriptionModel : provider.transcriptionModels[0]
+                    }
+                } else {
                     ForEach(provider.transcriptionModels, id: \.self) { model in
-                        Text(model).tag(model)
+                        HStack {
+                            Text(model)
+                                .font(WaveFont.bodyEmphasis)
+                            Spacer()
+                            if isActive(provider, model) {
+                                activeLabel
+                            } else {
+                                Button("Use") { appState.useSpeech(provider, model: model) }
+                                    .buttonStyle(.wave)
+                            }
+                        }
+                        .waveCard(tint: isActive(provider, model) ? .brand : nil)
                     }
                 }
-                .pickerStyle(.radioGroup)
-                .labelsHidden()
-                .font(WaveFont.body)
+                Text("When in use, your recordings are sent to \(provider == .custom ? "this address" : provider.displayName) to be transcribed.")
+                    .font(WaveFont.caption)
+                    .foregroundStyle(.secondary)
             }
-
-            Text(appState.hasCredentials(provider)
-                 ? "Audio is sent to \(provider.displayName) for transcription."
-                 : "Set up \(provider.displayName) under Models \u{2192} Connections to use it.")
-                .font(WaveFont.caption)
-                .foregroundStyle(appState.hasCredentials(provider) ? .secondary : Color.waveWarning)
+        } else {
+            WaveSection("Connect \(provider.displayName)") {
+                ConnectionForm(provider: provider, actionTitle: "Connect & Use") {
+                    appState.useSpeech(provider, model: provider.transcriptionModels[0])
+                }
+            }
         }
+    }
+
+    private func isActive(_ provider: AIProvider, _ model: String) -> Bool {
+        appState.transcriptionProvider.cloudProvider == provider && appState.cloudTranscriptionModel == model
+    }
+
+    private var activeLabel: some View {
+        Label("Active", systemImage: "checkmark.circle.fill")
+            .font(WaveFont.detail)
+            .foregroundStyle(Color.waveSuccess)
     }
 
     private func useWhisper() {

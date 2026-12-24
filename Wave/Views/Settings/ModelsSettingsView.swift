@@ -4,9 +4,7 @@ struct ModelsSettingsView: View {
     @Environment(AppState.self) private var appState
     @State private var showProviderPicker = false
     @State private var showLLMPicker = false
-    @State private var editingProvider: AIProvider?
-    @State private var draftKey = ""
-    @State private var draftBaseURL = ""
+    @State private var openProvider: AIProvider?
 
     var body: some View {
         VStack(alignment: .leading, spacing: WaveSpacing.section) {
@@ -15,24 +13,39 @@ struct ModelsSettingsView: View {
                     icon: "waveform",
                     label: "Speech",
                     value: speechModelLabel,
+                    needsSetup: needsSpeech,
                     action: { showProviderPicker = true }
                 )
                 modelRow(
                     icon: "brain",
                     label: "AI",
                     value: aiModelLabel,
+                    needsSetup: !appState.isConnected(appState.llmProvider),
                     action: { showLLMPicker = true }
                 )
             }
 
             WaveSection("Connections") {
-                ForEach(appState.providersInUse) { provider in
-                    if editingProvider == provider {
-                        connectionEditor(provider)
-                    } else {
-                        connectionRow(provider)
-                    }
+                if appState.connections.isEmpty {
+                    Text("Add a provider to use cloud speech, AI Mode and transforms.")
+                        .font(WaveFont.detail)
+                        .foregroundStyle(.secondary)
                 }
+                ForEach(appState.connections) { connectionRow($0) }
+            } accessory: {
+                Menu {
+                    ForEach(AIProvider.allCases.filter { !appState.isConnected($0) }) { provider in
+                        Button(provider.displayName) { openProvider = provider }
+                    }
+                } label: {
+                    Image(systemName: "plus")
+                }
+                .menuStyle(.borderlessButton)
+                .menuIndicator(.hidden)
+                .fixedSize()
+                .disabled(appState.connections.count == AIProvider.allCases.count)
+                .help("Add a connection")
+                .accessibilityLabel("Add a connection")
             }
         }
         .padding(WaveSpacing.page)
@@ -47,60 +60,43 @@ struct ModelsSettingsView: View {
                 .environment(appState)
                 .frame(width: 520)
         }
+        .sheet(item: $openProvider) { provider in
+            ConnectionSheet(provider: provider)
+                .environment(appState)
+                .frame(width: 380)
+        }
+        .task {
+            for provider in appState.connections where appState.providerStatus[provider] == nil {
+                await appState.verifyProvider(provider)
+            }
+        }
     }
 
     // MARK: - Connections
 
     @ViewBuilder
     private func connectionRow(_ provider: AIProvider) -> some View {
+        let uses = appState.uses(of: provider)
+
         HStack(spacing: 6) {
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 6) {
-                    Text(provider.displayName)
-                        .font(WaveFont.bodyEmphasis)
-                    statusBadge(provider)
-                }
-                Text(connectionDetail(provider))
+            Text(provider.displayName)
+                .font(WaveFont.bodyEmphasis)
+            statusBadge(provider)
+            ForEach(uses, id: \.self) { WaveTag($0) }
+            if case .error(let message) = appState.providerStatus[provider] {
+                Text(message)
                     .font(WaveFont.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
+                    .help(message)
+            } else if uses.isEmpty {
+                Text("Not in use")
+                    .font(WaveFont.caption)
+                    .foregroundStyle(.tertiary)
             }
             Spacer()
-            if provider.runsOnThisMac {
-                Button("Check") { Task { await appState.verifyProvider(provider) } }
-                    .buttonStyle(.wave)
-            } else {
-                Button(appState.hasCredentials(provider) ? "Edit" : "Set Up") { startEditing(provider) }
-                    .buttonStyle(appState.hasCredentials(provider) ? .wave : .wavePrimary)
-            }
-        }
-        .waveCard()
-    }
-
-    @ViewBuilder
-    private func connectionEditor(_ provider: AIProvider) -> some View {
-        VStack(alignment: .leading, spacing: WaveSpacing.item) {
-            Text(provider.displayName)
-                .font(WaveFont.bodyEmphasis)
-            if provider == .custom {
-                TextField("Base URL (https://host/v1)", text: $draftBaseURL)
-                    .textFieldStyle(.roundedBorder)
-                    .font(WaveFont.mono)
-            }
-            if provider.acceptsAPIKey {
-                SecureField(provider.keyPlaceholder, text: $draftKey)
-                    .textFieldStyle(.roundedBorder)
-                    .font(WaveFont.mono)
-            }
-            HStack(spacing: 6) {
-                Spacer()
-                Button("Cancel") { editingProvider = nil }
-                    .buttonStyle(.waveSubtle)
-                Button("Save") { save(provider) }
-                    .buttonStyle(.wavePrimary)
-                    .disabled(provider.requiresAPIKey && draftKey.trimmingCharacters(in: .whitespaces).isEmpty
-                              || provider == .custom && draftBaseURL.trimmingCharacters(in: .whitespaces).isEmpty)
-            }
+            Button("Edit") { openProvider = provider }
+                .buttonStyle(.wave)
         }
         .waveCard()
     }
@@ -119,32 +115,6 @@ struct ModelsSettingsView: View {
         }
     }
 
-    private func connectionDetail(_ provider: AIProvider) -> String {
-        if case .error(let message) = appState.providerStatus[provider] { return message }
-        let use = [
-            appState.transcriptionProvider.cloudProvider == provider ? "Speech" : nil,
-            appState.llmProvider == provider ? "AI" : nil,
-        ].compactMap { $0 }.joined(separator: " and ")
-        if provider.runsOnThisMac { return "\(use) · on this Mac · no key needed" }
-        if !appState.hasCredentials(provider) { return "\(use) · not set up" }
-        let key = appState.apiKey(for: provider)
-        guard !key.isEmpty else { return "\(use) · \(appState.baseURL(for: provider))" }
-        return "\(use) · \(key.count > 10 ? "\(key.prefix(6))…\(key.suffix(4))" : "key set")"
-    }
-
-    private func startEditing(_ provider: AIProvider) {
-        draftKey = appState.apiKey(for: provider)
-        draftBaseURL = appState.customBaseURL
-        editingProvider = provider
-    }
-
-    private func save(_ provider: AIProvider) {
-        appState.apiKeys[provider] = draftKey.trimmingCharacters(in: .whitespacesAndNewlines)
-        if provider == .custom { appState.customBaseURL = draftBaseURL.trimmingCharacters(in: .whitespacesAndNewlines) }
-        editingProvider = nil
-        Task { await appState.verifyProvider(provider) }
-    }
-
     // MARK: - Active models
 
     private var speechModelLabel: String {
@@ -152,7 +122,7 @@ struct ModelsSettingsView: View {
             return appState.parakeetDownloadProgress != nil ? "\(appState.parakeetModel.name) \u{00B7} downloading" : appState.parakeetModel.name
         }
         if let cloud = appState.transcriptionProvider.cloudProvider {
-            return "\(cloud.displayName) \u{00B7} \(appState.cloudTranscriptionModel)"
+            return appState.isConnected(cloud) ? "\(cloud.displayName) \u{00B7} \(appState.cloudTranscriptionModel)" : "\(cloud.displayName) isn't connected"
         }
         if let path = appState.modelManager.selectedModelPath {
             return "Local \u{00B7} \(URL(fileURLWithPath: path).deletingPathExtension().lastPathComponent)"
@@ -160,13 +130,19 @@ struct ModelsSettingsView: View {
         return "No model selected"
     }
 
+    private var needsSpeech: Bool {
+        appState.transcriptionProvider.cloudProvider.map { !appState.isConnected($0) }
+            ?? (appState.transcriptionProvider == .local && appState.modelManager.selectedModelPath == nil)
+    }
+
     private var aiModelLabel: String {
+        guard appState.isConnected(appState.llmProvider) else { return "Not set up" }
         let model = llmModels.first(where: { $0.id == appState.aiModel })?.name ?? appState.aiModel
         return "\(appState.llmProvider.displayName) \u{00B7} \(model.isEmpty ? "choose a model" : model)"
     }
 
     @ViewBuilder
-    private func modelRow(icon: String, label: String, value: String, action: @escaping () -> Void) -> some View {
+    private func modelRow(icon: String, label: String, value: String, needsSetup: Bool, action: @escaping () -> Void) -> some View {
         HStack {
             Image(systemName: icon)
                 .font(WaveFont.detail)
@@ -177,11 +153,11 @@ struct ModelsSettingsView: View {
             Spacer()
             Text(value)
                 .font(WaveFont.detail)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(needsSetup ? Color.waveWarning : .secondary)
                 .lineLimit(1)
                 .truncationMode(.middle)
-            Button("Change\u{2026}") { action() }
-                .buttonStyle(.wave)
+            Button(needsSetup ? "Set Up" : "Change\u{2026}") { action() }
+                .buttonStyle(needsSetup ? .wavePrimary : .wave)
         }
         .waveCard()
     }

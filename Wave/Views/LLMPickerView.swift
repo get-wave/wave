@@ -27,11 +27,16 @@ struct LLMPickerView: View {
     @Environment(AppState.self) private var appState
     @Environment(\.dismiss) private var dismiss
 
-    private var showsPricing: Bool { appState.llmProvider == .groq }
+    /// What the window shows. Nothing changes until the user presses Use.
+    @State private var browsing: AIProvider?
+    @State private var typedModel = ""
+
+    private var provider: AIProvider { browsing ?? appState.llmProvider }
+    private var showsPricing: Bool { provider == .groq }
 
     /// Fetched models with Groq pricing where known; Groq falls back to the built-in list.
     private var displayModels: [LLMModel] {
-        let fetched = appState.fetchedModels
+        let fetched = appState.chatModels[provider] ?? []
         if fetched.isEmpty { return showsPricing ? llmModels : [] }
         return fetched.map { id in
             if showsPricing, let known = pricingLookup[id] { return known }
@@ -56,55 +61,33 @@ struct LLMPickerView: View {
 
             WaveSection("Provider") {
                 HStack(spacing: 6) {
-                    Picker("", selection: $state.llmProvider) {
-                        ForEach(AIProvider.allCases) { provider in
-                            Text(provider.displayName).tag(provider)
+                    Picker("", selection: Binding(get: { provider }, set: { browsing = $0 })) {
+                        ForEach(AIProvider.allCases) { option in
+                            Text(appState.isConnected(option) ? option.displayName : "\(option.displayName) (not connected)").tag(option)
                         }
                     }
                     .labelsHidden()
-                    .frame(width: 160)
-                    Button("Refresh") { Task { await appState.verifyProvider(appState.llmProvider) } }
-                        .buttonStyle(.wave)
-                        .disabled(!appState.hasCredentials(appState.llmProvider))
+                    .frame(width: 200)
+                    if appState.isConnected(provider) {
+                        Button("Refresh") { Task { await appState.verifyProvider(provider) } }
+                            .buttonStyle(.wave)
+                    }
                     Spacer()
                 }
-                Text(providerHint)
-                    .font(WaveFont.caption)
-                    .foregroundStyle(appState.hasCredentials(appState.llmProvider) ? .secondary : Color.waveWarning)
+                if appState.isConnected(provider) {
+                    Text(providerHint)
+                        .font(WaveFont.caption)
+                        .foregroundStyle(.secondary)
+                } else {
+                    ConnectionForm(provider: provider, actionTitle: "Connect & Use") {
+                        appState.useAI(provider, model: appState.suggestedChatModel(for: provider))
+                        typedModel = appState.aiModel
+                    }
+                }
             }
 
-            WaveSection("Model") {
-                TextField("Model name", text: $state.aiModel)
-                    .textFieldStyle(.roundedBorder)
-                    .font(WaveFont.mono)
-
-                if !displayModels.isEmpty {
-                    if showsPricing {
-                        HStack(spacing: 0) {
-                            Text("Model")
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                            Text("Input/1M")
-                                .frame(width: 70, alignment: .trailing)
-                            Text("Output/1M")
-                                .frame(width: 75, alignment: .trailing)
-                            Text("Context")
-                                .frame(width: 60, alignment: .trailing)
-                            Spacer().frame(width: 60)
-                        }
-                        .font(WaveFont.sectionHeader)
-                        .foregroundStyle(.secondary)
-                        .padding(.horizontal, WaveSpacing.card)
-                    }
-
-                    ScrollView {
-                        VStack(spacing: 6) {
-                            ForEach(displayModels) { model in
-                                modelRow(model)
-                            }
-                        }
-                    }
-                    .frame(maxHeight: 180)
-                }
+            if appState.isConnected(provider) {
+                modelSection
             }
 
             WaveSection("AI Mode Prompt") {
@@ -116,13 +99,77 @@ struct LLMPickerView: View {
             }
         }
         .padding(WaveSpacing.sheet)
+        .onAppear(perform: resetTypedModel)
+        .onChange(of: browsing) {
+            resetTypedModel()
+            if appState.isConnected(provider), appState.chatModels[provider] == nil {
+                Task { await appState.verifyProvider(provider) }
+            }
+        }
+    }
+
+    private func resetTypedModel() {
+        typedModel = provider == appState.llmProvider ? appState.aiModel : appState.suggestedChatModel(for: provider)
+    }
+
+    private func isActive(_ model: String) -> Bool {
+        provider == appState.llmProvider && appState.aiModel == model
+    }
+
+    private func use(_ model: String) {
+        appState.useAI(provider, model: model)
+        typedModel = model
+    }
+
+    private var modelSection: some View {
+        WaveSection("Model") {
+            HStack(spacing: 6) {
+                TextField("Model name", text: $typedModel)
+                    .textFieldStyle(.roundedBorder)
+                    .font(WaveFont.mono)
+                    .onSubmit { if !typedModel.isEmpty { use(typedModel) } }
+                if isActive(typedModel) {
+                    Label("Active", systemImage: "checkmark.circle.fill")
+                        .font(WaveFont.detail)
+                        .foregroundStyle(Color.waveSuccess)
+                } else {
+                    Button("Use") { use(typedModel) }
+                        .buttonStyle(.wave)
+                        .disabled(typedModel.isEmpty)
+                }
+            }
+
+            if !displayModels.isEmpty {
+                if showsPricing {
+                    HStack(spacing: 0) {
+                        Text("Model")
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        Text("Input/1M")
+                            .frame(width: 70, alignment: .trailing)
+                        Text("Output/1M")
+                            .frame(width: 75, alignment: .trailing)
+                        Text("Context")
+                            .frame(width: 60, alignment: .trailing)
+                        Spacer().frame(width: 60)
+                    }
+                    .font(WaveFont.sectionHeader)
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, WaveSpacing.card)
+                }
+
+                ScrollView {
+                    VStack(spacing: 6) {
+                        ForEach(displayModels) { model in
+                            modelRow(model)
+                        }
+                    }
+                }
+                .frame(maxHeight: 180)
+            }
+        }
     }
 
     private var providerHint: String {
-        let provider = appState.llmProvider
-        if !appState.hasCredentials(provider) {
-            return "Set up \(provider.displayName) under Models \u{2192} Connections to use it."
-        }
         if provider.runsOnThisMac {
             return "Runs on this Mac. Start \(provider.displayName) and load a model, then press Refresh."
         }
@@ -131,7 +178,7 @@ struct LLMPickerView: View {
 
     @ViewBuilder
     private func modelRow(_ model: LLMModel) -> some View {
-        let isSelected = appState.aiModel == model.id
+        let isSelected = isActive(model.id)
 
         HStack(spacing: 0) {
             Text(model.name)
@@ -161,7 +208,7 @@ struct LLMPickerView: View {
                         .foregroundStyle(Color.waveSuccess)
                 } else {
                     Button("Use") {
-                        appState.aiModel = model.id
+                        use(model.id)
                     }
                     .buttonStyle(.wave)
                 }
