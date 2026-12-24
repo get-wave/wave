@@ -151,6 +151,11 @@ enum LegacyBundleMigration {
         if !FileManager.default.fileExists(atPath: newFolder.path) {
             try? FileManager.default.moveItem(at: support.appendingPathComponent("io.monawwar.wave"), to: newFolder)
         }
+        // The selected Whisper model is saved as a full path, so point it at the moved folder.
+        if let path = defaults.string(forKey: "selectedModelPath") {
+            let moved = path.replacingOccurrences(of: "/Application Support/io.monawwar.wave/", with: "/Application Support/io.github.get-wave.wave/")
+            if FileManager.default.fileExists(atPath: moved) { defaults.set(moved, forKey: "selectedModelPath") }
+        }
     }
 }
 

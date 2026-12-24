@@ -61,28 +61,7 @@ struct GeneralSettingsView: View {
                 // Permissions
                 if !micGranted || !accessibilityGranted {
                     WaveSection("Permissions") {
-                        if !micGranted {
-                            permissionRow(
-                                icon: "mic.fill",
-                                label: "Microphone",
-                                detail: "Required to record speech",
-                                action: {
-                                    Task { await PermissionService.requestMicrophoneAccess() }
-                                    NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone")!)
-                                }
-                            )
-                        }
-                        if !accessibilityGranted {
-                            permissionRow(
-                                icon: "hand.raised.fill",
-                                label: "Accessibility",
-                                detail: "Required for global shortcut",
-                                action: {
-                                    PermissionService.requestAccessibility()
-                                    NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
-                                }
-                            )
-                        }
+                        PermissionRows(micGranted: micGranted, accessibilityGranted: accessibilityGranted)
                     }
                 }
             }
@@ -120,23 +99,4 @@ struct GeneralSettingsView: View {
     ]
 
 
-    @ViewBuilder
-    private func permissionRow(icon: String, label: String, detail: String, action: @escaping () -> Void) -> some View {
-        HStack(spacing: 10) {
-            Image(systemName: icon)
-                .foregroundStyle(Color.waveWarning)
-                .frame(width: 16)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(label)
-                    .font(WaveFont.bodyEmphasis)
-                Text(detail)
-                    .font(WaveFont.caption)
-                    .foregroundStyle(.secondary)
-            }
-            Spacer()
-            Button("Allow") { action() }
-                .buttonStyle(.wave)
-        }
-        .waveCard(tint: .waveWarning)
-    }
 }

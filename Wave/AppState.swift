@@ -43,6 +43,9 @@ final class AppState {
         didSet { UserDefaults.standard.set(isOnboardingComplete, forKey: "isOnboardingComplete") }
     }
     var showOnboarding = false
+    var showWhatsNew = false {
+        didSet { if !showWhatsNew { markWhatsNewSeen() } }
+    }
 
     // MARK: - Settings
     var dictationMode: DictationMode {
@@ -402,6 +405,8 @@ final class AppState {
 
         if !isOnboardingComplete {
             showOnboarding = true
+        } else if UserDefaults.standard.string(forKey: "whatsNewSeen") != WhatsNewView.version {
+            showWhatsNew = true
         }
 
         accessibilityWasGranted = PermissionService.isAccessibilityGranted()
@@ -417,6 +422,16 @@ final class AppState {
 
         startAccessibilityMonitor()
         startUsageReporting()
+    }
+
+    func completeOnboarding() {
+        isOnboardingComplete = true
+        showOnboarding = false
+        markWhatsNewSeen()
+    }
+
+    private func markWhatsNewSeen() {
+        UserDefaults.standard.set(WhatsNewView.version, forKey: "whatsNewSeen")
     }
 
     private func startUsageReporting() {

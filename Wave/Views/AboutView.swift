@@ -19,6 +19,13 @@ struct AboutView: View {
                         helpRow("Version", value: version)
                     }
                     HStack {
+                        Text("What's new")
+                            .font(WaveFont.detail)
+                        Spacer()
+                        Button("Show") { appState.showWhatsNew = true }
+                            .buttonStyle(.wave)
+                    }
+                    HStack {
                         Text("Source")
                             .font(WaveFont.detail)
                         Spacer()

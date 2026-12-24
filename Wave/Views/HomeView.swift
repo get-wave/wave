@@ -87,6 +87,13 @@ struct HomeView: View {
             OnboardingView()
                 .environment(appState)
         }
+        .sheet(isPresented: Binding(
+            get: { appState.showWhatsNew },
+            set: { appState.showWhatsNew = $0 }
+        )) {
+            WhatsNewView()
+                .environment(appState)
+        }
         .onChange(of: appState.pendingNavSelection) { _, pending in
             guard let pending else { return }
             selection = pending
