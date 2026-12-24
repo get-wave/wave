@@ -1,6 +1,6 @@
 # Changelog
 
-## [0.6.0](https://github.com/get-wave/wave/compare/v0.5.0...v0.6.0) (unreleased)
+## [0.6.0](https://github.com/get-wave/wave/compare/v0.5.0...v0.6.0) (2026-12-24)
 
 **Updating from 0.5.0 or older? Download this version by hand.** Those versions look for updates at an address that no longer exists. Drag the new Wave over the old one in Applications. Later updates will arrive on their own.
 
