@@ -112,7 +112,6 @@ final class AppState {
             UserDefaults.standard.set(llmProvider.rawValue, forKey: "llmProvider")
             guard llmProvider != oldValue else { return }
             aiModel = llmProvider.defaultChatModel
-            fetchedModels = UserDefaults.standard.stringArray(forKey: "fetchedModels.\(llmProvider.rawValue)") ?? []
             Task { await verifyProvider(llmProvider) }
         }
     }
@@ -165,7 +164,17 @@ final class AppState {
 
     // MARK: - Providers
     var providerStatus: [AIProvider: ProviderStatus] = [:]
-    var fetchedModels: [String] = []
+    var chatModels: [AIProvider: [String]] {
+        didSet {
+            for provider in AIProvider.allCases where oldValue[provider] != chatModels[provider] {
+                UserDefaults.standard.set(chatModels[provider], forKey: "fetchedModels.\(provider.rawValue)")
+            }
+        }
+    }
+    /// Ollama and LM Studio have no key to show they're set up, so the user's choice is stored.
+    private var localConnections: Set<AIProvider> {
+        didSet { UserDefaults.standard.set(localConnections.map(\.rawValue).sorted(), forKey: "localConnections") }
+    }
 
     // MARK: - Usage (cumulative, persisted)
     var usagePromptTokens: Int {
@@ -231,17 +240,21 @@ final class AppState {
         switch transcriptionProvider {
         case .local: return isModelLoaded
         case .parakeet: return isParakeetLoaded
-        case .groq, .openai, .custom: return transcriptionProvider.cloudProvider.map { hasCredentials($0) && !isBlockedOffline($0) } ?? false
+        case .groq, .openai, .custom: return transcriptionProvider.cloudProvider.map { isConnected($0) && !isBlockedOffline($0) } ?? false
         }
     }
 
-    var isLLMReady: Bool { hasCredentials(llmProvider) && !aiModel.isEmpty && !isBlockedOffline(llmProvider) }
+    var isLLMReady: Bool { isConnected(llmProvider) && !aiModel.isEmpty && !isBlockedOffline(llmProvider) }
 
     /// True when offline mode is on and the provider's server isn't on this Mac.
     func isBlockedOffline(_ provider: AIProvider) -> Bool {
         guard offlineMode else { return false }
-        guard let host = URL(string: baseURL(for: provider))?.host?.lowercased() else { return true }
-        return !["localhost", "127.0.0.1", "::1", "[::1]"].contains(host) && !host.hasSuffix(".localhost")
+        return !Self.isOnThisMac(baseURL(for: provider))
+    }
+
+    private static func isOnThisMac(_ url: String) -> Bool {
+        guard let host = URL(string: url)?.host?.lowercased() else { return false }
+        return ["localhost", "127.0.0.1", "::1", "[::1]"].contains(host) || host.hasSuffix(".localhost")
     }
 
     /// What offline mode turns off with the current setup, for the General page.
@@ -251,7 +264,7 @@ final class AppState {
         if let cloud = transcriptionProvider.cloudProvider, isBlockedOffline(cloud) {
             impacts.append("Dictation is off: speech uses \(cloud.displayName). Choose an on-device model in Models.")
         }
-        if hasCredentials(llmProvider), isBlockedOffline(llmProvider) {
+        if isConnected(llmProvider), isBlockedOffline(llmProvider) {
             impacts.append("AI Mode, transforms and polish are off: AI uses \(llmProvider.displayName). Ollama or LM Studio work offline.")
         }
         return impacts
@@ -264,8 +277,9 @@ final class AppState {
         return url.trimmingCharacters(in: .whitespacesAndNewlines).trimmingCharacters(in: CharacterSet(charactersIn: "/"))
     }
 
-    func hasCredentials(_ provider: AIProvider) -> Bool {
-        !baseURL(for: provider).isEmpty && (!provider.requiresAPIKey || !apiKey(for: provider).isEmpty)
+    func isConnected(_ provider: AIProvider) -> Bool {
+        if provider.runsOnThisMac { return localConnections.contains(provider) }
+        return !baseURL(for: provider).isEmpty && (!provider.requiresAPIKey || !apiKey(for: provider).isEmpty)
     }
 
     /// Providers the user currently relies on, speech first, without duplicates.
@@ -350,8 +364,14 @@ final class AppState {
         pasteLastHotkeyKeyCode = UInt16(UserDefaults.standard.integer(forKey: "pasteLastHotkeyKeyCode"))
         pasteLastHotkeyModifiers = UInt64(UserDefaults.standard.integer(forKey: "pasteLastHotkeyModifiers"))
         aiModel = UserDefaults.standard.string(forKey: "aiModel") ?? "openai/gpt-oss-20b"
-        fetchedModels = UserDefaults.standard.stringArray(forKey: "fetchedModels.\(savedLLMProvider.rawValue)")
-            ?? (savedLLMProvider == .groq ? UserDefaults.standard.stringArray(forKey: "groqFetchedModels") ?? [] : [])
+        chatModels = Dictionary(uniqueKeysWithValues: AIProvider.allCases.compactMap { provider in
+            (UserDefaults.standard.stringArray(forKey: "fetchedModels.\(provider.rawValue)")
+                ?? (provider == .groq ? UserDefaults.standard.stringArray(forKey: "groqFetchedModels") : nil)).map { (provider, $0) }
+        })
+        localConnections = Set((UserDefaults.standard.stringArray(forKey: "localConnections") ?? []).compactMap(AIProvider.init))
+        if UserDefaults.standard.object(forKey: "localConnections") == nil, savedLLMProvider.runsOnThisMac {
+            localConnections = [savedLLMProvider]
+        }
         whisperPrompt = UserDefaults.standard.string(forKey: "whisperPrompt") ?? ""
         llmSystemPrompt = UserDefaults.standard.string(forKey: "llmSystemPrompt") ?? "You are a concise assistant inside a macOS voice dictation app. The user spoke their request and it was transcribed. Answer directly — no preamble, no filler, no sign-off. If the answer is a single word or number, just say it. Match the brevity of the question."
         autoPolishDictations = UserDefaults.standard.bool(forKey: "autoPolishDictations")
@@ -413,7 +433,7 @@ final class AppState {
 
         Task {
             if transcriptionProvider == .parakeet { await loadParakeet() } else { await loadSelectedModel() }
-            for provider in providersInUse where hasCredentials(provider) {
+            for provider in providersInUse where isConnected(provider) {
                 await verifyProvider(provider)
             }
             setupHotkey()
@@ -789,7 +809,7 @@ final class AppState {
         var providers: [AIProvider] = []
         if let cloud = transcriptionProvider.cloudProvider { providers.append(cloud) }
         if (isAIMode || dictationTransformPrompt(for: dictationTargetBundleID) != nil) && isLLMReady && !providers.contains(llmProvider) { providers.append(llmProvider) }
-        for provider in providers where !provider.runsOnThisMac && hasCredentials(provider) && !isBlockedOffline(provider) {
+        for provider in providers where !provider.runsOnThisMac && isConnected(provider) && !isBlockedOffline(provider) {
             guard let url = URL(string: "\(baseURL(for: provider))/models") else { continue }
             var request = URLRequest(url: url)
             request.timeoutInterval = 5
@@ -1047,10 +1067,90 @@ final class AppState {
         }
     }
 
-    /// Checks a provider's connection and, for the AI provider, refreshes its chat models.
+    // MARK: - Connections
+
+    private enum ConnectionCheck {
+        case connected([String])
+        case refused(Int)
+        case unreachable
+    }
+
+    /// Providers set up for use, whether or not Speech or AI uses them.
+    var connections: [AIProvider] { AIProvider.allCases.filter(isConnected) }
+
+    /// What a connection is doing right now, for its tags.
+    func uses(of provider: AIProvider) -> [String] {
+        [
+            transcriptionProvider.cloudProvider == provider ? "Speech" : nil,
+            llmProvider == provider ? "AI" : nil,
+        ].compactMap { $0 }
+    }
+
+    /// Tries the key first and saves only one that works. Returns what went wrong, or nil.
+    func connect(_ provider: AIProvider, apiKey: String, baseURL: String) async -> String? {
+        let key = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        let customURL = baseURL.trimmingCharacters(in: .whitespacesAndNewlines).trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        let url = provider == .custom ? customURL : provider.defaultBaseURL
+        guard !offlineMode || Self.isOnThisMac(url) else {
+            return "Offline mode is on, so Wave can't reach \(provider.displayName). Turn it off in General first."
+        }
+
+        let check = await checkConnection(baseURL: url, apiKey: key)
+        switch check {
+        case .refused(401):
+            return "\(provider.displayName) didn't accept this key."
+        case .unreachable where !provider.runsOnThisMac:
+            return provider == .custom ? "Couldn't reach that address." : "Couldn't reach \(provider.displayName). Check your internet connection."
+        default:
+            break
+        }
+
+        let couldUseAI = isConnected(llmProvider)
+        if provider.runsOnThisMac {
+            localConnections.insert(provider)
+        } else {
+            apiKeys[provider] = key.isEmpty ? nil : key
+            if provider == .custom { customBaseURL = customURL }
+        }
+        apply(check, to: provider)
+        // AI can't work without a connection, so a first one is put to use. Speech never switches
+        // by itself, because that would start sending audio somewhere new.
+        if !couldUseAI, provider != llmProvider || !(chatModels[provider] ?? []).contains(aiModel) {
+            useAI(provider, model: suggestedChatModel(for: provider))
+        }
+        return nil
+    }
+
+    func disconnect(_ provider: AIProvider) {
+        localConnections.remove(provider)
+        apiKeys[provider] = nil
+        if provider == .custom { customBaseURL = "" }
+        providerStatus[provider] = nil
+        chatModels[provider] = nil
+    }
+
+    func useSpeech(_ provider: AIProvider, model: String) {
+        guard let choice = TranscriptionProvider(rawValue: provider.rawValue) else { return }
+        transcriptionProvider = choice
+        cloudTranscriptionModel = model
+    }
+
+    func useAI(_ provider: AIProvider, model: String) {
+        llmProvider = provider
+        aiModel = model
+    }
+
+    /// The provider's usual model if it offers it, otherwise its first one.
+    func suggestedChatModel(for provider: AIProvider) -> String {
+        let models = chatModels[provider] ?? []
+        let usual = provider.defaultChatModel
+        if models.isEmpty || models.contains(usual) { return usual }
+        return models.first { !usual.isEmpty && $0.hasPrefix(usual) } ?? models[0]
+    }
+
+    /// Refreshes a provider's status and chat models.
     func verifyProvider(_ provider: AIProvider) async {
-        let base = baseURL(for: provider)
-        guard hasCredentials(provider), let url = URL(string: "\(base)/models") else {
+        guard isConnected(provider) else {
             providerStatus[provider] = nil
             return
         }
@@ -1059,39 +1159,45 @@ final class AppState {
             return
         }
         providerStatus[provider] = .checking
+        apply(await checkConnection(baseURL: baseURL(for: provider), apiKey: apiKey(for: provider)), to: provider)
+    }
 
-        var request = URLRequest(url: url)
-        request.timeoutInterval = 10
-        let key = apiKey(for: provider)
-        if !key.isEmpty { request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization") }
-
-        do {
-            let (data, response) = try await URLSession.shared.data(for: request)
-            guard let http = response as? HTTPURLResponse else {
-                providerStatus[provider] = .error("No response")
-                return
-            }
-            guard http.statusCode == 200 else {
-                providerStatus[provider] = .error(http.statusCode == 401 || http.statusCode == 403 ? "Invalid API key" : "Error \(http.statusCode)")
-                return
-            }
-            struct ModelEntry: Decodable { let id: String; let active: Bool? }
-            struct ModelList: Decodable { let data: [ModelEntry] }
-            let nonChat = ["whisper", "distil", "tts", "embed", "dall-e", "moderation", "transcribe", "audio", "realtime", "image", "davinci", "babbage", "guard"]
-            let chatModels = try JSONDecoder().decode(ModelList.self, from: data).data
-                .filter { $0.active != false }
-                .map(\.id)
-                .filter { id in !nonChat.contains { id.localizedCaseInsensitiveContains($0) } }
-                .sorted()
-            if provider == llmProvider {
-                fetchedModels = chatModels
-                UserDefaults.standard.set(chatModels, forKey: "fetchedModels.\(provider.rawValue)")
-                if aiModel.isEmpty, let first = chatModels.first { aiModel = first }
-            }
+    private func apply(_ check: ConnectionCheck, to provider: AIProvider) {
+        guard isConnected(provider) else {
+            providerStatus[provider] = nil
+            return
+        }
+        switch check {
+        case .connected(let models):
+            chatModels[provider] = models
+            if provider == llmProvider, aiModel.isEmpty { aiModel = suggestedChatModel(for: provider) }
             providerStatus[provider] = .operational
-        } catch {
+        case .refused(let code):
+            providerStatus[provider] = .error(code == 401 ? "Key no longer accepted" : code == 403 ? "Key has limited access" : "Error \(code)")
+        case .unreachable:
             providerStatus[provider] = .error(provider.runsOnThisMac ? "Not running" : "Connection failed")
         }
+    }
+
+    private func checkConnection(baseURL: String, apiKey: String) async -> ConnectionCheck {
+        guard let url = URL(string: "\(baseURL)/models"), url.host != nil else { return .unreachable }
+        var request = URLRequest(url: url)
+        request.timeoutInterval = 10
+        if !apiKey.isEmpty { request.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization") }
+
+        guard let (data, response) = try? await URLSession.shared.data(for: request),
+              let http = response as? HTTPURLResponse else { return .unreachable }
+        guard http.statusCode == 200 else { return .refused(http.statusCode) }
+
+        struct ModelEntry: Decodable { let id: String; let active: Bool? }
+        struct ModelList: Decodable { let data: [ModelEntry]? }
+        let nonChat = ["whisper", "distil", "tts", "embed", "dall-e", "moderation", "transcribe", "audio", "realtime", "image", "davinci", "babbage", "guard"]
+        guard let list = try? JSONDecoder().decode(ModelList.self, from: data) else { return .unreachable }
+        return .connected((list.data ?? [])
+            .filter { $0.active != false }
+            .map(\.id)
+            .filter { id in !nonChat.contains { id.localizedCaseInsensitiveContains($0) } }
+            .sorted())
     }
 
     func downloadWhisperModel(_ model: WhisperModel) {

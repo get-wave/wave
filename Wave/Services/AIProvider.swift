@@ -38,6 +38,18 @@ enum AIProvider: String, CaseIterable, Identifiable {
 
     var runsOnThisMac: Bool { self == .ollama || self == .lmstudio }
 
+    /// Where to get a key, or the app itself for providers that run on this Mac.
+    var setupURL: URL? {
+        switch self {
+        case .groq: return URL(string: "https://console.groq.com/keys")
+        case .openai: return URL(string: "https://platform.openai.com/api-keys")
+        case .openrouter: return URL(string: "https://openrouter.ai/settings/keys")
+        case .ollama: return URL(string: "https://ollama.com/download")
+        case .lmstudio: return URL(string: "https://lmstudio.ai")
+        case .custom: return nil
+        }
+    }
+
     var keyPlaceholder: String {
         switch self {
         case .groq: return "API Key (gsk_...)"

@@ -71,6 +71,8 @@ Use `.monospacedDigit()` on a token for numbers that change in place (percentage
 | Component | Use it for | Instead of |
 | --- | --- | --- |
 | `WaveSection("Title") { … }` | Every titled block on a page | A private `section(_:)` helper per view |
+| `WaveSection("Title") { … } accessory: { … }` | A section with one small control at the right of its title (the + on Connections) | A custom header row |
+| `WaveTag("Speech")` | What a row is doing right now | Coloured text or a hand-made badge |
 | `.buttonStyle(.wave)` | Standard actions: Edit, Use, Download, Allow | Hand-set font, padding and background |
 | `.buttonStyle(.wavePrimary)` | The one main action of a sheet or row: Save, Add | `Color.brand` backgrounds by hand |
 | `.buttonStyle(.waveSubtle)` | Cancel and other dismissive text actions | Plain buttons with secondary text |

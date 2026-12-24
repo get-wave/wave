@@ -61,23 +61,51 @@ enum WaveRadius {
     static let primaryButton: CGFloat = 7
 }
 
-struct WaveSection<Content: View>: View {
+struct WaveSection<Content: View, Accessory: View>: View {
     let title: String
-    @ViewBuilder let content: Content
+    let content: Content
+    let accessory: Accessory
 
-    init(_ title: String, @ViewBuilder content: () -> Content) {
+    init(_ title: String, @ViewBuilder content: () -> Content, @ViewBuilder accessory: () -> Accessory) {
         self.title = title
         self.content = content()
+        self.accessory = accessory()
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: WaveSpacing.item) {
-            Text(title)
-                .font(WaveFont.sectionHeader)
-                .foregroundStyle(.secondary)
-                .textCase(.uppercase)
+            HStack {
+                Text(title)
+                    .font(WaveFont.sectionHeader)
+                    .foregroundStyle(.secondary)
+                    .textCase(.uppercase)
+                Spacer()
+                accessory
+            }
             content
         }
+    }
+}
+
+extension WaveSection where Accessory == EmptyView {
+    init(_ title: String, @ViewBuilder content: () -> Content) {
+        self.init(title, content: content, accessory: { EmptyView() })
+    }
+}
+
+/// A small label for what a row is doing right now, such as "Speech" on a connection.
+struct WaveTag: View {
+    let title: String
+
+    init(_ title: String) { self.title = title }
+
+    var body: some View {
+        Text(title)
+            .font(WaveFont.caption)
+            .foregroundStyle(Color.brand)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 1)
+            .background(Color.brand.opacity(0.15), in: Capsule())
     }
 }
 
