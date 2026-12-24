@@ -118,8 +118,9 @@ struct ModelsSettingsView: View {
     // MARK: - Active models
 
     private var speechModelLabel: String {
-        if appState.transcriptionProvider == .parakeet {
-            return appState.parakeetDownloadProgress != nil ? "\(appState.parakeetModel.name) \u{00B7} downloading" : appState.parakeetModel.name
+        if appState.transcriptionProvider == .fluidAudio {
+            return appState.fluidAudioDownloadProgress != nil ? "Downloading\u{2026}"
+                : appState.isFluidAudioLoading ? "Preparing\u{2026}" : appState.fluidAudioModel.name
         }
         if let cloud = appState.transcriptionProvider.cloudProvider {
             return appState.isConnected(cloud) ? "\(cloud.displayName) \u{00B7} \(appState.cloudTranscriptionModel)" : "\(cloud.displayName) isn't connected"

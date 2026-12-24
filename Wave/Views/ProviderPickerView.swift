@@ -45,9 +45,9 @@ struct ProviderPickerView: View {
 
     @ViewBuilder
     private var localContent: some View {
-        WaveSection("Parakeet \u{00B7} fastest") {
-            ForEach(ParakeetModel.allCases) { model in
-                parakeetRow(model)
+        WaveSection("Fastest") {
+            ForEach(FluidAudioModel.allCases) { model in
+                fluidAudioRow(model)
             }
         }
 
@@ -150,12 +150,12 @@ struct ProviderPickerView: View {
         }
     }
 
-    // MARK: - Parakeet row
+    // MARK: - FluidAudio row
 
     @ViewBuilder
-    private func parakeetRow(_ model: ParakeetModel) -> some View {
-        let isCurrent = appState.transcriptionProvider == .parakeet && appState.parakeetModel == model
-        let isDownloaded = appState.parakeetService.isDownloaded(model)
+    private func fluidAudioRow(_ model: FluidAudioModel) -> some View {
+        let isCurrent = appState.transcriptionProvider == .fluidAudio && appState.fluidAudioModel == model
+        let isDownloaded = appState.fluidAudioService.isDownloaded(model)
 
         HStack {
             VStack(alignment: .leading, spacing: 2) {
@@ -168,33 +168,39 @@ struct ProviderPickerView: View {
 
             Spacer()
 
-            if isCurrent, let progress = appState.parakeetDownloadProgress {
+            if isCurrent, let progress = appState.fluidAudioDownloadProgress {
                 HStack(spacing: 8) {
                     ProgressView(value: progress)
                         .frame(width: 60)
                     Text("\(Int(progress * 100))%")
                         .font(WaveFont.caption.monospacedDigit())
                 }
-            } else if isCurrent && !appState.isParakeetLoaded {
-                ProgressView().controlSize(.small)
-            } else if isCurrent {
+            } else if isCurrent && appState.isFluidAudioLoading {
+                HStack(spacing: 6) {
+                    ProgressView().controlSize(.small)
+                    Text("Preparing\u{2026}")
+                        .font(WaveFont.caption)
+                        .foregroundStyle(.secondary)
+                }
+                .help("macOS prepares a new model once. It can take a minute or two.")
+            } else if isCurrent && appState.isFluidAudioLoaded {
                 HStack(spacing: 8) {
                     Label("Active", systemImage: "checkmark.circle.fill")
                         .font(WaveFont.detail)
                         .foregroundStyle(Color.waveSuccess)
-                    Button(action: { appState.deleteParakeet(model) }) {
+                    Button(action: { appState.deleteFluidAudio(model) }) {
                         Image(systemName: "trash")
                     }
                     .buttonStyle(.waveIconDestructive)
                 }
             } else {
                 HStack(spacing: 6) {
-                    Button(isDownloaded ? "Use" : "Download") { appState.selectParakeet(model) }
+                    Button(isDownloaded ? "Use" : "Download") { appState.selectFluidAudio(model) }
                         .buttonStyle(.wave)
                         .disabled(!isDownloaded && appState.offlineMode)
                         .help(!isDownloaded && appState.offlineMode ? "Turn off offline mode to download" : "")
                     if isDownloaded {
-                        Button(action: { appState.deleteParakeet(model) }) {
+                        Button(action: { appState.deleteFluidAudio(model) }) {
                             Image(systemName: "trash")
                         }
                         .buttonStyle(.waveIconDestructive)

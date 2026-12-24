@@ -76,7 +76,7 @@ struct OnboardingView: View {
             header("cpu", "Choose Your Speech Model", "You can change this any time in Models.")
             VStack(spacing: WaveSpacing.item) {
                 HStack {
-                    choiceLabel("Parakeet \u{00B7} recommended", "Fast and private, on your Mac. \(ParakeetModel.ultra.detail).")
+                    choiceLabel("Parakeet \u{00B7} recommended", "Fast and private, on your Mac. \(FluidAudioModel.ultra.detail).")
                     Spacer()
                     parakeetControl
                 }
@@ -129,32 +129,36 @@ struct OnboardingView: View {
 
     // MARK: - Pieces
 
-    private var isUsingParakeet: Bool { appState.transcriptionProvider == .parakeet }
+    private var isUsingParakeet: Bool { appState.transcriptionProvider == .fluidAudio && appState.fluidAudioModel != .cohereNano }
 
     private var tryHint: String {
         if !tryText.isEmpty { return "It works the same way in every app." }
         if !micGranted || !accessibilityGranted { return "Dictation needs Microphone and Accessibility access.\nYou can allow both later in General." }
         if appState.isReady { return "Hold \(appState.shortcutDisplayString), say something, then let go." }
-        if isUsingParakeet, appState.parakeetDownloadProgress != nil { return "Your speech model is still downloading. Wait here to try it,\nor finish now and it will keep downloading." }
+        if isUsingParakeet, appState.fluidAudioDownloadProgress != nil { return "Your speech model is still downloading. Wait here to try it,\nor finish now and it will keep downloading." }
+        if isUsingParakeet, appState.isFluidAudioLoading { return "Your speech model is getting ready.\nThis can take a minute or two the first time." }
         return "Choose a speech model in Models to start dictating."
     }
 
     @ViewBuilder
     private var parakeetControl: some View {
-        if isUsingParakeet, let progress = appState.parakeetDownloadProgress {
+        if isUsingParakeet, let progress = appState.fluidAudioDownloadProgress {
             ProgressView(value: progress)
                 .frame(width: 60)
             Text("\(Int(progress * 100))%")
                 .font(WaveFont.caption.monospacedDigit())
-        } else if isUsingParakeet, appState.isParakeetLoaded {
+        } else if isUsingParakeet, appState.isFluidAudioLoaded {
             Label("Active", systemImage: "checkmark.circle.fill")
                 .font(WaveFont.detail)
                 .foregroundStyle(Color.waveSuccess)
-        } else if isUsingParakeet, appState.parakeetService.isDownloaded(appState.parakeetModel) {
+        } else if isUsingParakeet, appState.isFluidAudioLoading {
             ProgressView().controlSize(.small)
+            Text("Preparing\u{2026}")
+                .font(WaveFont.caption)
+                .foregroundStyle(.secondary)
         } else {
             // Also shown after a failed download, so it can be tried again.
-            Button("Download") { appState.selectParakeet(.ultra) }
+            Button("Download") { appState.selectFluidAudio(.ultra) }
                 .buttonStyle(.wavePrimary)
         }
     }

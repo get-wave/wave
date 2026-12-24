@@ -13,6 +13,8 @@ After you open it:
 ### New
 
 * **Parakeet speech:** fast speech recognition that runs entirely on your Mac, in 25 European languages. Whisper is still there for 99 languages.
+* **Cohere 2 Nano speech:** another on-device model, for 14 languages including Arabic, Chinese, Japanese, Korean and Vietnamese.
+* **Dictionary terms work with Parakeet:** Parakeet Ultra now gets more of your names and jargon right.
 * **Any AI provider:** use Groq, OpenAI, OpenRouter or any OpenAI-compatible service with your own key, or run models on your Mac with Ollama or LM Studio. Connect several and choose which one handles speech and which handles AI.
 * **Transforms:** select text in any app and press ⌥1 to polish it or ⌥2 to turn it into a prompt. You can add your own.
 * **Automatic cleanup:** Wave removes "um" and "uh" and keeps the correction when you say "Thursday, no wait, Friday". It's on by default and works without AI. To turn it off, go to Transforms → Automatic Polish.
