@@ -9,5 +9,5 @@
     "@release-it/conventional-changelog": "^10.0.5",
     "release-it": "^19.2.4"
   },
-  "version": "0.5.0"
+  "version": "0.6.0"
 }
