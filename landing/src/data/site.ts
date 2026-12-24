@@ -6,7 +6,7 @@ export const site = {
   ogImage: "/opengraph.png",
   title: "Wave - The right option for your every word",
   description:
-    "A native macOS dictation app that turns your voice into text instantly. Local Whisper for complete privacy, or Groq for ultra-fast transcription.",
+    "A free, open-source macOS dictation app that turns your voice into clean text at your cursor. On-device Parakeet or Whisper for privacy, or any AI provider you choose.",
   githubUrl: "https://github.com/get-wave/wave",
   downloadUrl: "#download",
   releaseUrl: "#download",
